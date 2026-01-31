@@ -2,6 +2,7 @@
 import { defineComponent } from 'vue'
 import BpmnModeler from '@/components/BpmnModeler.vue'
 import { analyzePdf, generateBpmn } from '@/services/api'
+import type { PdfAnalyzeResponse, BpmnGenerateResponse } from '@/services/api'
 
 export default defineComponent({
   name: 'PdfUploadPage',
@@ -20,11 +21,16 @@ export default defineComponent({
       // BPMN related
       bpmnXml: '',
 
+      // Explainable AI responses
+      analysisResult: null as PdfAnalyzeResponse | null,
+      bpmnResult: null as BpmnGenerateResponse | null,
+
       // UI state
       isUploading: false,
       isDesigning: false,
       uploadError: '',
-      designError: ''
+      designError: '',
+      showExplanationPanel: true
     }
   },
 
@@ -65,11 +71,15 @@ export default defineComponent({
 
       this.isUploading = true
       this.uploadError = ''
+      this.analysisResult = null
 
       try {
         const response = await analyzePdf(this.pdfFile)
-        this.extractedText = response.processLogic
-        console.log(response)
+        // Store the full explainable response
+        this.analysisResult = response
+        // Use the explanation as the process description for BPMN generation
+        this.extractedText = response.explanation
+        console.log('Analysis Result:', response)
       } catch (err: any) {
         this.uploadError = err.message || 'Failed to upload PDF'
         // For demo purposes, set some placeholder text
@@ -84,11 +94,15 @@ export default defineComponent({
 
       this.isDesigning = true
       this.designError = ''
+      this.bpmnResult = null
       this.bpmnXml = this.getSampleBpmnXml()
 
       try {
-        const bpmnXml = await generateBpmn(this.extractedText)
-        this.bpmnXml = bpmnXml
+        const response = await generateBpmn(this.extractedText)
+        // Store the full explainable response
+        this.bpmnResult = response
+        this.bpmnXml = response.bpmnXml
+        console.log('BPMN Generation Result:', response)
       } catch (err: any) {
         this.designError = err.message || 'Failed to design BPMN'
         // For demo purposes, set a sample BPMN XML
@@ -116,6 +130,8 @@ export default defineComponent({
       this.bpmnXml = ''
       this.uploadError = ''
       this.designError = ''
+      this.analysisResult = null
+      this.bpmnResult = null
     },
 
     getSampleBpmnXml(): string {
@@ -197,9 +213,6 @@ export default defineComponent({
     <header class="bg-white dark:bg-gray-800 shadow-sm">
       <div class="mx-auto px-4 py-4 sm:px-6 lg:px-8">
         <div class="flex items-center justify-between">
-          <h1 class="text-2xl font-bold text-gray-900 dark:text-white">
-            BPMN AI Agent
-          </h1>
           <div class="flex items-center gap-4">
             <UButton
               icon="i-lucide-wand-2"
@@ -304,6 +317,65 @@ export default defineComponent({
           <div v-else class="flex items-center justify-center h-[300px] text-gray-400">
             <div class="text-center">
               <p class="text-sm">Upload a PDF to extract process description</p>
+            </div>
+          </div>
+        </UCard>
+      </div>
+
+      <!-- AI Explanation Panel -->
+      <div v-if="analysisResult || bpmnResult" class="mb-6">
+        <UCard>
+          <template #header>
+            <div class="flex items-center justify-between">
+              <h2 class="text-lg font-semibold flex items-center gap-2">
+                <span class="i-lucide-brain text-primary"></span>
+                AI Explanation
+              </h2>
+              <UButton
+                :icon="showExplanationPanel ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                @click="showExplanationPanel = !showExplanationPanel"
+              />
+            </div>
+          </template>
+
+          <div v-if="showExplanationPanel" class="space-y-4">
+            <!-- Document Analysis Explanation -->
+            <div v-if="analysisResult" class="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <div class="flex items-start gap-3">
+                <span class="i-lucide-file-search text-blue-500 text-xl mt-1"></span>
+                <div class="flex-1">
+                  <h3 class="font-medium text-blue-700 dark:text-blue-300 mb-1">Document Analysis</h3>
+                  <div class="mb-2">
+                    <span class="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wide">Decision:</span>
+                    <p class="text-sm text-gray-700 dark:text-gray-300">{{ analysisResult.decision }}</p>
+                  </div>
+                  <div>
+                    <span class="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wide">Explanation:</span>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 whitespace-pre-wrap">{{ analysisResult.explanation }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- BPMN Generation Explanation -->
+            <div v-if="bpmnResult" class="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
+              <div class="flex items-start gap-3">
+                <span class="i-lucide-workflow text-green-500 text-xl mt-1"></span>
+                <div class="flex-1">
+                  <h3 class="font-medium text-green-700 dark:text-green-300 mb-1">BPMN Generation</h3>
+                  <div class="mb-2">
+                    <span class="text-xs font-semibold text-green-600 dark:text-green-400 uppercase tracking-wide">Decision:</span>
+                    <p class="text-sm text-gray-700 dark:text-gray-300">{{ bpmnResult.decision }}</p>
+                  </div>
+                  <div>
+                    <span class="text-xs font-semibold text-green-600 dark:text-green-400 uppercase tracking-wide">Explanation:</span>
+                    <p class="text-sm text-gray-600 dark:text-gray-400 whitespace-pre-wrap">{{ bpmnResult.explanation }}</p>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </UCard>

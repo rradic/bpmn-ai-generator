@@ -7,6 +7,7 @@ import App from './App.vue'
 
 // Import pages
 import PdfUploadPage from './pages/PdfUploadPage.vue'
+import OptimizationPage from './pages/OptimizationPage.vue'
 
 const app = createApp(App)
 
@@ -17,6 +18,11 @@ const router = createRouter({
       path: '/',
       name: 'home',
       component: PdfUploadPage
+    },
+    {
+      path: '/optimization',
+      name: 'optimization',
+      component: OptimizationPage
     }
   ]
 })
